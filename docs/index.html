@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>kubectl-argo — kubectl UX, Argo CD security</title>
+<meta name="description" content="A kubectl plugin that translates familiar kubectl commands into Argo CD API calls. Zero kubeconfigs, pure Argo CD SSO and RBAC.">
+<meta property="og:title" content="kubectl-argo">
+<meta property="og:description" content="kubectl muscle memory. Argo CD security. Zero kubeconfigs.">
+<meta property="og:image" content="https://urlcallapp.github.io/kubectl-argo/assets/logo.png">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>
+  :root {
+    --blue: #2962DA;
+    --blue-soft: #eaf0fd;
+    --orange: #F5764A;
+    --navy: #2D2E42;
+    --muted: #5a5f7a;
+    --line: #e4e7f2;
+    --card: #ffffff;
+    --bg: #f5f7fc;
+    --shadow: 0 2px 10px rgba(45, 46, 66, 0.07);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--navy);
+    line-height: 1.55;
+  }
+  a { color: var(--blue); }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, #1e3f8f 0%, var(--blue) 55%, #487AE6 100%);
+    color: #fff;
+    text-align: center;
+    padding: 64px 20px 80px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: "";
+    position: absolute;
+    width: 420px; height: 420px;
+    border-radius: 50%;
+    background: rgba(245, 118, 74, 0.18);
+    bottom: -240px; right: -120px;
+  }
+  .hero-inner { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; }
+  .logo-card {
+    display: inline-block;
+    background: #fff;
+    border-radius: 28px;
+    padding: 18px 26px;
+    box-shadow: 0 14px 40px rgba(20, 30, 70, 0.35);
+  }
+  .logo-card img { display: block; width: 210px; height: auto; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .tagline { font-size: 1.25rem; margin-top: 26px; opacity: 0.95; font-weight: 600; }
+  .badges { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 20px; }
+  .badge {
+    background: rgba(255,255,255,0.14);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 999px;
+    padding: 6px 16px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    backdrop-filter: blur(4px);
+  }
+  .cta { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 28px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 24px; border-radius: 12px;
+    font-weight: 700; font-size: 1rem; text-decoration: none;
+    transition: transform 0.15s, filter 0.15s;
+  }
+  .btn:hover { transform: translateY(-2px); filter: brightness(1.06); }
+  .btn-primary { background: var(--orange); color: #fff; }
+  .btn-ghost { background: rgba(255,255,255,0.14); color: #fff; border: 1.5px solid rgba(255,255,255,0.4); }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* Sections */
+  .container { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+  section { padding: 56px 0 8px; }
+  h2 { font-size: 1.6rem; font-weight: 800; text-align: center; margin-bottom: 8px; }
+  .section-sub { text-align: center; color: var(--muted); margin-bottom: 32px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px;
+    box-shadow: var(--shadow);
+  }
+  .card h3 { font-size: 1.05rem; margin-bottom: 6px; display: flex; align-items: center; gap: 10px; }
+  .card p { color: var(--muted); font-size: 0.95rem; }
+  .card .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .dot-b { background: var(--blue); }
+  .dot-o { background: var(--orange); }
+
+  /* Terminal */
+  .terminal {
+    background: var(--navy);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 12px 32px rgba(45, 46, 66, 0.25);
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .terminal-bar {
+    display: flex; gap: 7px; align-items: center;
+    padding: 12px 16px;
+    background: rgba(255,255,255,0.06);
+  }
+  .terminal-bar span { width: 11px; height: 11px; border-radius: 50%; }
+  .terminal-bar span:nth-child(1) { background: #ff5f57; }
+  .terminal-bar span:nth-child(2) { background: #febc2e; }
+  .terminal-bar span:nth-child(3) { background: #28c840; }
+  .terminal pre {
+    padding: 18px 20px;
+    overflow-x: auto;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    color: #e8eaf6;
+  }
+  .terminal .cmd { color: #7fd1ff; }
+  .terminal .ok { color: #7be495; }
+
+  /* Quick start */
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .step {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .step-num {
+    display: inline-grid; place-items: center;
+    width: 30px; height: 30px;
+    background: var(--blue); color: #fff;
+    border-radius: 50%; font-weight: 800; font-size: 0.95rem;
+    margin-bottom: 10px;
+  }
+  .step p { color: var(--muted); font-size: 0.92rem; margin-bottom: 10px; }
+  .step code, .install code {
+    display: block;
+    background: var(--navy);
+    color: #7fd1ff;
+    padding: 10px 14px;
+    border-radius: 9px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 0.82rem;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .install { max-width: 720px; margin: 0 auto; text-align: center; }
+  .install p { color: var(--muted); margin-bottom: 14px; }
+  .install code { text-align: left; }
+
+  footer {
+    margin-top: 64px;
+    padding: 26px 20px;
+    text-align: center;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  footer a { text-decoration: none; font-weight: 600; }
+
+  @media (max-width: 560px) {
+    .hero { padding: 44px 16px 64px; }
+    .logo-card img { width: 170px; }
+    .tagline { font-size: 1.05rem; }
+    section { padding: 40px 0 6px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <div class="logo-card"><img src="assets/logo.png" alt="kubectl-argo logo — Kubernetes helm wheel and Argo CD octopus"></div>
+    <h1 class="sr-only">kubectl-argo</h1>
+    <p class="tagline" style="margin-top: 26px;">kubectl muscle memory. Argo CD security. Zero kubeconfigs.</p>
+    <div class="badges">
+      <span class="badge">Go 1.22+</span>
+      <span class="badge">Argo CD v2.12+</span>
+      <span class="badge">kubectl plugin</span>
+    </div>
+    <div class="cta">
+      <a class="btn btn-primary" href="#install">Get started</a>
+      <a class="btn btn-ghost" href="https://github.com/urlcallapp/kubectl-argo" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+
+  <section>
+    <h2>Why kubectl-argo?</h2>
+    <p class="section-sub">The kubectl commands your fingers already know, answered by the Argo CD API instead of the cluster.</p>
+    <div class="cards">
+      <div class="card">
+        <h3><span class="dot dot-b"></span>Zero kubeconfigs</h3>
+        <p>Authenticates with your existing Argo CD SSO session or API token. No kubeconfig files, no direct cluster connectivity, no cloud IAM mappings — access stays under Argo CD RBAC.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot dot-o"></span>Namespaces, not app names</h3>
+        <p>Pass the namespace you know with <code>-n</code>. A resolution engine silently maps it to the right Argo CD Application and caches the mapping. Ambiguous? It lists candidates — never guesses.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot dot-b"></span>Native kubectl output</h3>
+        <p>Standard Kubernetes tables with <code>NAME</code>, <code>READY</code>, <code>STATUS</code>, <code>RESTARTS</code>, <code>AGE</code> — plus <code>-o wide</code> and <code>--no-headers</code> for scripting.</p>
+      </div>
+      <div class="card">
+        <h3><span class="dot dot-o"></span>get, logs and exec</h3>
+        <p>List pods, services and ingresses, stream logs with <code>-f</code>, and open interactive shells through Argo CD's terminal WebSocket API — the same endpoint the Argo CD UI uses.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>It just feels like kubectl</h2>
+    <p class="section-sub">Same verbs, same flags, same tables.</p>
+    <div class="terminal">
+      <div class="terminal-bar"><span></span><span></span><span></span></div>
+      <pre><span class="cmd">$ kubectl argo get pods -n payments-prod</span>
+NAME                    READY   STATUS    RESTARTS   AGE
+web-6d4f8b7c9-x2k9p     1/1     Running   0          3d4h
+api-server-7b9d8c-2xklp 1/1     Running   2          3d4h
+
+<span class="cmd">$ kubectl argo logs -f --tail=100 web-6d4f8b7c9-x2k9p -n payments-prod</span>
+<span class="ok"># streaming live via the Argo CD PodLogs API…</span></pre>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Up and running in a minute</h2>
+    <p class="section-sub">Three commands is the whole story.</p>
+    <div class="steps">
+      <div class="step">
+        <span class="step-num">1</span>
+        <p>Log in to Argo CD with SSO (no kubeconfig needed):</p>
+        <code>argocd login argocd.example.com --sso</code>
+      </div>
+      <div class="step">
+        <span class="step-num">2</span>
+        <p>List resources by namespace — the app name is resolved for you:</p>
+        <code>kubectl argo get pods -n payments-prod</code>
+      </div>
+      <div class="step">
+        <span class="step-num">3</span>
+        <p>Follow logs or open a shell, straight through Argo CD:</p>
+        <code>kubectl argo exec -it web-6d4f8b7c9-x2k9p -n payments-prod</code>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="install">
+      <h2>Install</h2>
+      <p>Pre-compiled binaries for Linux, macOS and Windows are published on the upstream <a href="https://github.com/ronel99/kubectl-argo/releases">ronel99 releases</a>; one script installs the latest:</p>
+      <code>curl -fsSL \
+  https://raw.githubusercontent.com/ronel99/kubectl-argo/main/install.sh \
+  | bash</code>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <a href="https://github.com/urlcallapp/kubectl-argo" target="_blank" rel="noopener">github.com/urlcallapp/kubectl-argo</a>
+</footer>
+
+</body>
+</html>
